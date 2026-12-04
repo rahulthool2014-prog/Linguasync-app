@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, credit quota, subscription tier, and audio/language defaults.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO", "ENTERPRISE"], "description": "Active subscription plan." },
+        "creditsRemaining": { "type": "integer", "description": "Remaining AI credits for the current period." },
+        "dailyCreditLimit": { "type": "integer", "description": "Daily credit cap enforced for the user tier." },
+        "lastCreditResetDate": { "type": "string", "description": "YYYY-MM-DD date of last daily credit reset." },
+        "preferredSourceLang": { "type": "string", "description": "Default source language code/label." },
+        "preferredTargetLang": { "type": "string", "description": "Default target language code/label." },
+        "autoStopSeconds": { "type": "integer", "description": "Silence auto-stop timer in seconds (default 5)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "planTier",
+        "creditsRemaining",
+        "dailyCreditLimit",
+        "lastCreditResetDate",
+        "preferredSourceLang",
+        "preferredTargetLang",
+        "autoStopSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TranslationRecord": {
+      "title": "TranslationRecord",
+      "description": "Saved translation entry for a user across live, room, camera, or file modes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "sourceText": { "type": "string", "description": "Original spoken, typed, or extracted text." },
+        "translatedText": { "type": "string", "description": "Translated output text." },
+        "sourceLang": { "type": "string", "description": "Source language and dialect." },
+        "targetLang": { "type": "string", "description": "Target language and dialect." },
+        "pronunciation": { "type": "string", "description": "Optional phonetic/romanized pronunciation guide." },
+        "speakerLabel": { "type": "string", "description": "Speaker identifier (Speaker 1/2/3 or Host/Guest)." },
+        "mode": { "type": "string", "enum": ["LIVE_2P", "LIVE_3P", "ROOM", "CAMERA", "FILE", "TEXT"], "description": "Translation mode." },
+        "fromCache": { "type": "boolean", "description": "True if served from local response cache." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "sourceText",
+        "translatedText",
+        "sourceLang",
+        "targetLang",
+        "speakerLabel",
+        "mode",
+        "fromCache",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyUserStats": {
+      "title": "DailyUserStats",
+      "description": "Per-user daily activity and traffic counts keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "dateKey": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "appName": { "type": "string", "description": "App display name." },
+        "viewsCount": { "type": "integer", "description": "Daily screen/session views." },
+        "translationsCount": { "type": "integer", "description": "Daily translations executed." },
+        "aiToolsCount": { "type": "integer", "description": "Daily AI studio tool runs." },
+        "cacheHitsCount": { "type": "integer", "description": "Daily cache hits." },
+        "creditsUsed": { "type": "integer", "description": "Credits spent today." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "appName",
+        "viewsCount",
+        "translationsCount",
+        "aiToolsCount",
+        "cacheHitsCount",
+        "creditsUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TranslationRoom": {
+      "title": "TranslationRoom",
+      "description": "Live multi-device translation room with automatic mirrored language preference sync.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Short join code matching document ID." },
+        "hostUid": { "type": "string", "description": "Room creator UID." },
+        "hostName": { "type": "string", "description": "Host display name." },
+        "guestUid": { "type": "string", "description": "Connected guest UID or empty string." },
+        "guestName": { "type": "string", "description": "Connected guest display name or empty string." },
+        "memberUids": { "type": "array", "description": "Bounded list of participant UIDs (max 4)." },
+        "hostSourceLang": { "type": "string", "description": "Host speaking language (auto-mirrors to guest target language)." },
+        "hostTargetLang": { "type": "string", "description": "Host target language (auto-mirrors to guest source language)." },
+        "autoMirrorEnabled": { "type": "boolean", "description": "When true, changing language on one device mirrors the partner device." },
+        "status": { "type": "string", "enum": ["OPEN", "ACTIVE", "CLOSED"], "description": "Room lifecycle state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "guestUid",
+        "guestName",
+        "memberUids",
+        "hostSourceLang",
+        "hostTargetLang",
+        "autoMirrorEnabled",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Real-time translated utterance in a multi-device room.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Parent room code." },
+        "senderUid": { "type": "string", "description": "Sender UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "originalText": { "type": "string", "description": "Spoken or typed source message." },
+        "translatedText": { "type": "string", "description": "AI-translated message for partner." },
+        "sourceLang": { "type": "string", "description": "Source language." },
+        "targetLang": { "type": "string", "description": "Target language." },
+        "pronunciation": { "type": "string", "description": "Optional pronunciation guide." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs for flat security evaluation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "roomCode",
+        "senderUid",
+        "senderName",
+        "originalText",
+        "translatedText",
+        "sourceLang",
+        "targetLang",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Admin-managed live feature toggles, AI tool switches, custom languages, credit policy, and future update registry.",
+      "type": "object",
+      "properties": {
+        "freeDailyCredits": { "type": "integer", "description": "Daily credit allowance for free users." },
+        "liveTranslationEnabled": { "type": "boolean", "description": "Master toggle for live translator." },
+        "multiDeviceRoomsEnabled": { "type": "boolean", "description": "Master toggle for connected device rooms." },
+        "bluetoothAudioEnabled": { "type": "boolean", "description": "Master toggle for Bluetooth audio routing." },
+        "cameraScannerEnabled": { "type": "boolean", "description": "Master toggle for camera & file translation." },
+        "aiAssistantEnabled": { "type": "boolean", "description": "Master toggle for AI tutor assistant." },
+        "responseCachingEnabled": { "type": "boolean", "description": "Master toggle for AI response caching." },
+        "autoStopDefaultSeconds": { "type": "integer", "description": "Default mic silence auto-stop timeout in seconds." },
+        "enabledAiTools": { "type": "array", "description": "List of active AI tool IDs managed by admin." },
+        "customLanguages": { "type": "array", "description": "Admin-added custom languages formatted as Name|Subtype|Region." },
+        "customUpdateFlags": { "type": "array", "description": "Dynamic feature flags for new updates formatted as Key|Label|Enabled." },
+        "announcementBanner": { "type": "string", "description": "Optional global announcement message." },
+        "updatedByEmail": { "type": "string", "description": "Admin email that last modified config." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "freeDailyCredits",
+        "liveTranslationEnabled",
+        "multiDeviceRoomsEnabled",
+        "bluetoothAudioEnabled",
+        "cameraScannerEnabled",
+        "aiAssistantEnabled",
+        "responseCachingEnabled",
+        "autoStopDefaultSeconds",
+        "enabledAiTools",
+        "customLanguages",
+        "customUpdateFlags",
+        "announcementBanner",
+        "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyTrafficReport": {
+      "title": "DailyTrafficReport",
+      "description": "Admin-managed daily traffic & view report per app distinguishing zero views from unavailable data.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "description": "Meaningful application name." },
+        "dateKey": { "type": "string", "description": "Report date YYYY-MM-DD." },
+        "dailyViews": { "type": "integer", "description": "Daily view count (0 when zero views)." },
+        "previousDayViews": { "type": "integer", "description": "Previous day views (-1 when unavailable)." },
+        "viewsUnavailable": { "type": "boolean", "description": "True when current day view data is missing/unavailable." },
+        "activeSessions": { "type": "integer", "description": "Daily active sessions." },
+        "translationsCount": { "type": "integer", "description": "Daily translations processed." },
+        "aiRequestsCount": { "type": "integer", "description": "Daily AI tool requests." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "appName",
+        "dateKey",
+        "dailyViews",
+        "previousDayViews",
+        "viewsUnavailable",
+        "activeSessions",
+        "translationsCount",
+        "aiRequestsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account, plan tier, and credit balance."
+    },
+    "/users/{userId}/translations/{translationId}": {
+      "schema": { "$ref": "#/entities/TranslationRecord" },
+      "description": "Private user translation history."
+    },
+    "/users/{userId}/daily_stats/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyUserStats" },
+      "description": "Private per-user daily activity metrics."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/TranslationRoom" },
+      "description": "Live multi-device translation rooms with mirrored language sync."
+    },
+    "/rooms/{roomCode}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Real-time translated messages inside a room."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Admin-controlled feature flags, AI tools, credit policy, and custom languages."
+    },
+    "/analytics_daily/{reportId}": {
+      "schema": { "$ref": "#/entities/DailyTrafficReport" },
+      "description": "Admin daily traffic reports across owned apps."
+    }
+  }
+}

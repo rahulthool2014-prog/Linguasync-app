@@ -1,0 +1,419 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict admin check: exclusively verified Google Sign-In email karunyathool28@gmail.com
+    function isAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email == 'karunyathool28@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.planTier in ['FREE', 'PRO', 'ENTERPRISE'] &&
+             data.creditsRemaining is int && data.creditsRemaining >= 0 && data.creditsRemaining <= 100000 &&
+             data.dailyCreditLimit is int && data.dailyCreditLimit >= 1 && data.dailyCreditLimit <= 100000 &&
+             data.lastCreditResetDate is string && data.lastCreditResetDate.size() == 10 &&
+             data.preferredSourceLang is string && data.preferredSourceLang.size() >= 1 && data.preferredSourceLang.size() <= 80 &&
+             data.preferredTargetLang is string && data.preferredTargetLang.size() >= 1 && data.preferredTargetLang.size() <= 80 &&
+             data.autoStopSeconds is int && data.autoStopSeconds >= 2 && data.autoStopSeconds <= 15 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTranslationRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sourceText is string && data.sourceText.size() >= 1 && data.sourceText.size() <= 2000 &&
+             data.translatedText is string && data.translatedText.size() >= 1 && data.translatedText.size() <= 4000 &&
+             data.sourceLang is string && data.sourceLang.size() >= 1 && data.sourceLang.size() <= 80 &&
+             data.targetLang is string && data.targetLang.size() >= 1 && data.targetLang.size() <= 80 &&
+             (!('pronunciation' in data) || data.pronunciation == null || (data.pronunciation is string && data.pronunciation.size() <= 1000)) &&
+             data.speakerLabel is string && data.speakerLabel.size() >= 1 && data.speakerLabel.size() <= 40 &&
+             data.mode in ['LIVE_2P', 'LIVE_3P', 'ROOM', 'CAMERA', 'FILE', 'TEXT'] &&
+             data.fromCache is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyUserStats(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+             data.viewsCount is int && data.viewsCount >= 0 && data.viewsCount <= 1000000 &&
+             data.translationsCount is int && data.translationsCount >= 0 && data.translationsCount <= 1000000 &&
+             data.aiToolsCount is int && data.aiToolsCount >= 0 && data.aiToolsCount <= 1000000 &&
+             data.cacheHitsCount is int && data.cacheHitsCount >= 0 && data.cacheHitsCount <= 1000000 &&
+             data.creditsUsed is int && data.creditsUsed >= 0 && data.creditsUsed <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+             data.guestUid is string && data.guestUid.size() <= 128 &&
+             data.guestName is string && data.guestName.size() <= 80 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.hostSourceLang is string && data.hostSourceLang.size() >= 1 && data.hostSourceLang.size() <= 80 &&
+             data.hostTargetLang is string && data.hostTargetLang.size() >= 1 && data.hostTargetLang.size() <= 80 &&
+             data.autoMirrorEnabled is bool &&
+             data.status in ['OPEN', 'ACTIVE', 'CLOSED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomMessage(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.originalText is string && data.originalText.size() >= 1 && data.originalText.size() <= 2000 &&
+             data.translatedText is string && data.translatedText.size() >= 1 && data.translatedText.size() <= 4000 &&
+             data.sourceLang is string && data.sourceLang.size() >= 1 && data.sourceLang.size() <= 80 &&
+             data.targetLang is string && data.targetLang.size() >= 1 && data.targetLang.size() <= 80 &&
+             (!('pronunciation' in data) || data.pronunciation == null || (data.pronunciation is string && data.pronunciation.size() <= 1000)) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.freeDailyCredits is int && data.freeDailyCredits >= 1 && data.freeDailyCredits <= 500 &&
+             data.liveTranslationEnabled is bool &&
+             data.multiDeviceRoomsEnabled is bool &&
+             data.bluetoothAudioEnabled is bool &&
+             data.cameraScannerEnabled is bool &&
+             data.aiAssistantEnabled is bool &&
+             data.responseCachingEnabled is bool &&
+             data.autoStopDefaultSeconds is int && data.autoStopDefaultSeconds >= 2 && data.autoStopDefaultSeconds <= 15 &&
+             data.enabledAiTools is list && data.enabledAiTools.size() <= 25 &&
+             (data.enabledAiTools.size() == 0 || data.enabledAiTools[0] is string) &&
+             data.customLanguages is list && data.customLanguages.size() <= 100 &&
+             (data.customLanguages.size() == 0 || data.customLanguages[0] is string) &&
+             data.customUpdateFlags is list && data.customUpdateFlags.size() <= 50 &&
+             (data.customUpdateFlags.size() == 0 || data.customUpdateFlags[0] is string) &&
+             data.announcementBanner is string && data.announcementBanner.size() <= 300 &&
+             data.updatedByEmail is string && data.updatedByEmail.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyTrafficReport(data) {
+      return data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.dailyViews is int && data.dailyViews >= 0 && data.dailyViews <= 10000000 &&
+             data.previousDayViews is int && data.previousDayViews >= -1 && data.previousDayViews <= 10000000 &&
+             data.viewsUnavailable is bool &&
+             data.activeSessions is int && data.activeSessions >= 0 && data.activeSessions <= 10000000 &&
+             data.translationsCount is int && data.translationsCount >= 0 && data.translationsCount <= 10000000 &&
+             data.aiRequestsCount is int && data.aiRequestsCount >= 0 && data.aiRequestsCount <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. USERS COLLECTION (PII-ISOLATED + CREDIT INTEGRITY) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // New non-admin users MUST start on FREE plan with capped starter credits (no unlimited free credits)
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'email', 'displayName', 'planTier', 'creditsRemaining',
+                         'dailyCreditLimit', 'lastCreditResetDate', 'preferredSourceLang',
+                         'preferredTargetLang', 'autoStopSeconds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'email', 'displayName', 'planTier', 'creditsRemaining',
+                         'dailyCreditLimit', 'lastCreditResetDate', 'preferredSourceLang',
+                         'preferredTargetLang', 'autoStopSeconds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         isAdmin() ||
+                         (incoming().planTier == 'FREE' && incoming().creditsRemaining <= 25 && incoming().dailyCreditLimit <= 25)
+                       );
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Admin can update user tier, credits, and limits
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'planTier', 'creditsRemaining', 'dailyCreditLimit',
+                            'lastCreditResetDate', 'displayName', 'updatedAt'
+                          ])) ||
+                         // User Action 1: Update preferences (cannot alter planTier or credits)
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'displayName', 'preferredSourceLang', 'preferredTargetLang',
+                            'autoStopSeconds', 'updatedAt'
+                          ])) ||
+                         // User Action 2: Spend credits (strictly non-increasing, cannot self-grant unlimited credits)
+                         (isOwner(userId) &&
+                          incoming().creditsRemaining <= existing().creditsRemaining &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'creditsRemaining', 'updatedAt'
+                          ])) ||
+                         // User Action 3: Daily credit reset when date advances (capped at existing dailyCreditLimit)
+                         (isOwner(userId) &&
+                          incoming().lastCreditResetDate != existing().lastCreditResetDate &&
+                          incoming().creditsRemaining <= existing().dailyCreditLimit &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'creditsRemaining', 'lastCreditResetDate', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // --- 1A. USER TRANSLATIONS SUBCOLLECTION ---
+      match /translations/{translationId} {
+        allow get: if isValidId(userId) && isValidId(translationId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(translationId) &&
+                         isOwner(userId) &&
+                         isValidTranslationRecord(incoming()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'sourceText', 'translatedText', 'sourceLang', 'targetLang',
+                           'speakerLabel', 'mode', 'fromCache', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sourceText', 'translatedText', 'sourceLang', 'targetLang',
+                           'pronunciation', 'speakerLabel', 'mode', 'fromCache', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(translationId) && isOwner(userId);
+      }
+
+      // --- 1B. USER DAILY STATS SUBCOLLECTION ---
+      match /daily_stats/{dateKey} {
+        allow get: if isValidId(userId) && isValidId(dateKey) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId) && isValidId(dateKey) &&
+                         isOwner(userId) &&
+                         isValidDailyUserStats(incoming()) &&
+                         incoming().userId == userId &&
+                         incoming().dateKey == dateKey &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateKey', 'appName', 'viewsCount', 'translationsCount',
+                           'aiToolsCount', 'cacheHitsCount', 'creditsUsed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateKey', 'appName', 'viewsCount', 'translationsCount',
+                           'aiToolsCount', 'cacheHitsCount', 'creditsUsed', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isValidId(userId) && isValidId(dateKey) &&
+                         isOwner(userId) &&
+                         isValidDailyUserStats(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'viewsCount', 'translationsCount', 'aiToolsCount',
+                           'cacheHitsCount', 'creditsUsed', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(dateKey) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- 2. MULTI-DEVICE TRANSLATION ROOMS ---
+    match /rooms/{roomCode} {
+      // Exact room lookup by code (no PII stored on room docs)
+      allow get: if isSignedIn() && isValidId(roomCode);
+      // List restricted strictly to rooms the user is a member of (or admin)
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || isAdmin());
+
+      allow create: if isSignedIn() && isValidId(roomCode) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == roomCode &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().guestUid == '' &&
+                       incoming().status == 'OPEN' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName',
+                         'memberUids', 'hostSourceLang', 'hostTargetLang',
+                         'autoMirrorEnabled', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomCode', 'hostUid', 'hostName', 'guestUid', 'guestName',
+                         'memberUids', 'hostSourceLang', 'hostTargetLang',
+                         'autoMirrorEnabled', 'status', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() && isValidId(roomCode) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         // Action: Guest joins an OPEN room
+                         (existing().status == 'OPEN' &&
+                          existing().guestUid == '' &&
+                          incoming().guestUid == request.auth.uid &&
+                          request.auth.uid in incoming().memberUids &&
+                          existing().hostUid in incoming().memberUids &&
+                          incoming().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'guestUid', 'guestName', 'memberUids', 'status', 'updatedAt'
+                          ])) ||
+                         // Action: Member syncs language preference (auto-mirror between devices)
+                         (existing().status != 'CLOSED' &&
+                          request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'hostSourceLang', 'hostTargetLang', 'autoMirrorEnabled', 'updatedAt'
+                          ])) ||
+                         // Action: Host closes room (terminal state lock)
+                         (existing().status != 'CLOSED' &&
+                          existing().hostUid == request.auth.uid &&
+                          incoming().status == 'CLOSED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomCode) &&
+                       (existing().hostUid == request.auth.uid || isAdmin());
+
+      // --- 2A. ROOM MESSAGES SUBCOLLECTION (DENORMALIZED memberUids) ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomCode) && isValidId(messageId) &&
+                      (request.auth.uid in resource.data.memberUids || isAdmin());
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || isAdmin());
+
+        allow create: if isSignedIn() && isValidId(roomCode) && isValidId(messageId) &&
+                         isValidRoomMessage(incoming()) &&
+                         incoming().roomCode == roomCode &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'roomCode', 'senderUid', 'senderName', 'originalText', 'translatedText',
+                           'sourceLang', 'targetLang', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomCode', 'senderUid', 'senderName', 'originalText', 'translatedText',
+                           'sourceLang', 'targetLang', 'pronunciation', 'memberUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomCode)).data.memberUids &&
+                         get(/databases/$(database)/documents/rooms/$(roomCode)).data.status != 'CLOSED';
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(roomCode) && isValidId(messageId) &&
+                         (existing().senderUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- 3. GLOBAL APP CONFIG (READ BY SIGNED-IN USERS, WRITE STRICTLY ADMIN ONLY) ---
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidId(configId) &&
+                       isValidAppConfig(incoming()) &&
+                       incoming().keys().hasAll([
+                         'freeDailyCredits', 'liveTranslationEnabled', 'multiDeviceRoomsEnabled',
+                         'bluetoothAudioEnabled', 'cameraScannerEnabled', 'aiAssistantEnabled',
+                         'responseCachingEnabled', 'autoStopDefaultSeconds', 'enabledAiTools',
+                         'customLanguages', 'customUpdateFlags', 'announcementBanner',
+                         'updatedByEmail', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'freeDailyCredits', 'liveTranslationEnabled', 'multiDeviceRoomsEnabled',
+                         'bluetoothAudioEnabled', 'cameraScannerEnabled', 'aiAssistantEnabled',
+                         'responseCachingEnabled', 'autoStopDefaultSeconds', 'enabledAiTools',
+                         'customLanguages', 'customUpdateFlags', 'announcementBanner',
+                         'updatedByEmail', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isAdmin() && isValidId(configId) &&
+                       isValidAppConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'freeDailyCredits', 'liveTranslationEnabled', 'multiDeviceRoomsEnabled',
+                         'bluetoothAudioEnabled', 'cameraScannerEnabled', 'aiAssistantEnabled',
+                         'responseCachingEnabled', 'autoStopDefaultSeconds', 'enabledAiTools',
+                         'customLanguages', 'customUpdateFlags', 'announcementBanner',
+                         'updatedByEmail', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // --- 4. DAILY TRAFFIC REPORTS (ADMIN-ONLY GLOBAL ANALYTICS) ---
+    match /analytics_daily/{reportId} {
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() && isValidId(reportId) &&
+                       isValidDailyTrafficReport(incoming()) &&
+                       incoming().keys().hasAll([
+                         'appName', 'dateKey', 'dailyViews', 'previousDayViews',
+                         'viewsUnavailable', 'activeSessions', 'translationsCount',
+                         'aiRequestsCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'appName', 'dateKey', 'dailyViews', 'previousDayViews',
+                         'viewsUnavailable', 'activeSessions', 'translationsCount',
+                         'aiRequestsCount', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isAdmin() && isValidId(reportId) &&
+                       isValidDailyTrafficReport(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'appName', 'dateKey', 'dailyViews', 'previousDayViews',
+                         'viewsUnavailable', 'activeSessions', 'translationsCount',
+                         'aiRequestsCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "LinguaSync",
+  "description": "Live multi-person & multi-device AI translator with Pali support, Bluetooth audio routing, 10 AI language tools, camera/file translation, credits, analytics, and admin controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
