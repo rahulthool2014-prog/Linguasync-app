@@ -1,7 +1,6 @@
 package com.example.data.repository
 
 import android.content.Context
-import com.example.R
 import com.example.core.AdminPolicy
 import com.example.core.OperationType
 import com.example.core.handleFirestoreError
@@ -35,10 +34,25 @@ import kotlin.random.Random
 class LinguaRepository(private val db: FirebaseFirestore) {
 
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        FirebaseFirestore.getInstance(resolveFirestoreDatabaseId(context))
     )
+
+    companion object {
+        private fun resolveFirestoreDatabaseId(context: Context): String {
+            val appCtx = context.applicationContext
+            val resId = appCtx.resources.getIdentifier(
+                "firestore_database_id",
+                "string",
+                appCtx.packageName
+            )
+            return if (resId != 0) {
+                runCatching { appCtx.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "(default)"
+            } else {
+                "(default)"
+            }
+        }
+    }
 
     private val auth = Firebase.auth
 

@@ -53,6 +53,9 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ] && [ ! -f app/google-services.json ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > app/google-services.json
+          fi
           echo "app/google-services.json present: $(test -f app/google-services.json && echo yes || echo NO)"
           echo "debug.keystore present: $(test -f debug.keystore && echo yes || echo NO)"
 
@@ -62,7 +65,6 @@ jobs:
             --no-daemon \
             --no-configuration-cache \
             --console=plain \
-            --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
 
       - name: Prepare LinguaSync.apk
